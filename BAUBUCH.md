@@ -1408,3 +1408,10 @@ Gerätenamen: `geraete.entfernen` löscht nach Namen, `erlauben` ließ gleiche N
 **Lösung:** Beginnt der Text mit `<pasted_content`, wird die Hülle abgestreift und der Text als „du" gezeigt.
 **Geprüft:** Mitschrift der Karte PACHMAYR 30 durch `mitschrift.lesen`: die Nachricht von 08:31 steht jetzt zwischen den Antworten. Dienst neu gestartet, Version geprüft.
 **Nicht geprüft:** Handy; Einfügungen mitten im Text (die Hülle steht dann im Text, wird nicht angefasst).
+
+## 30.11.2026: V268, Link-Knopf zeigt auf Wunsch die Links aller Karten des Ordners
+**Auslöser:** Roli 30.11. 09:35 (Diktat) „jedes Mal beim Kartenwechsel … geht dieser Link quasi verloren mit der Übergabe … einen kleinen Knopf, dass ich sehen kann, hier sind die ganzen Links“, und 09:38 „1. Ja“.
+**Befund:** Den Knopf (Kette oben) gab es schon (V250), er sammelte aber nur im Browser (localStorage) und je Karte. Eine neue Karte im selben Ordner begann leer.
+**Lösung:** Neues Modul `hetzner_app/linkarchiv.py` liest alle Gesprächsdateien des Projektordners unter ~/.claude/projects, nur Claude-Antworten mit „http“, mit Merkpunkt je Datei (liest nur, was dazukam). Endpunkt `GET /api/sessions/{name}/links-alle`. Im Link-Blatt zwei Knöpfe: „Diese Karte“ (wie bisher, mit Rauswerfen) und „Alle Karten dieses Ordners“ (nur Anzeige, mit Zeit und Kartenname, wenn die Karte noch lebt). Doppelte Adressen aus fortgesetzten Gesprächen zählen einmal.
+**Geprüft:** Playwright 412x800 gegen Testserver 8799 an der Karte „Hetzner-App 28“: 16 Links, Umschalten in beide Richtungen, keine Konsolenfehler, Screenshot angesehen. Erstlauf über den Ordner (109 MB) 0,5 s, zweiter Lauf 1 ms.
+**Nicht geprüft:** am Handy; Ordner mit mehreren Gigabyte Gesprächen (der Erstlauf dort dauert entsprechend länger); Links aus Werkzeug-Ausgaben (nur Claudes Text wird gelesen, wie beim Knopf bisher).

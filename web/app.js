@@ -1604,6 +1604,79 @@ function linkRauswerfen(url) {
   linklisteSchreiben(linklisteWegSchluessel(), weg);
 }
 
+// „Alle Karten dieses Ordners“: der Server liest die Links aus allen
+// Gesprächsdateien des Ordners, auch aus längst beendeten Karten (V268,
+// Roli 30.11.2026: nach dem Kartenwechsel gingen Mockup- und Film-Links
+// verloren). Nur Anzeige, ohne Rauswerfen-Kreuz.
+let linksModus = "karte";
+
+async function linkBlattAlleZeigen() {
+  const ziel = $("links-liste");
+  ziel.replaceChildren();
+  const warte = document.createElement("p");
+  warte.className = "hinweis";
+  warte.textContent = "Ich suche in allen Gesprächen dieses Ordners …";
+  ziel.append(warte);
+  let liste = [];
+  try {
+    const antwort = await api(`/sessions/${encodeURIComponent(aktuelleSitzung.name)}/links-alle`);
+    liste = (await antwort.json()).links || [];
+  } catch (fehler) {
+    warte.textContent = `Das ging schief: ${fehler.message}`;
+    return;
+  }
+  if (linksModus !== "alle") return;      // inzwischen umgeschaltet
+  ziel.replaceChildren();
+  if (!liste.length) {
+    const leer = document.createElement("p");
+    leer.className = "hinweis";
+    leer.textContent = "In diesem Ordner hat Claude noch nie einen Internet-Link genannt.";
+    ziel.append(leer);
+    return;
+  }
+  liste.forEach((eintrag, nr) => {
+    const zeile = document.createElement("div");
+    zeile.className = "link-zeile";
+    const a = document.createElement("a");
+    a.className = "link-zeile-text";
+    a.href = eintrag.url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    const titel = document.createElement("span");
+    titel.className = "link-titel";
+    titel.textContent = eintrag.wort || linkAnzeige(eintrag.url);
+    const adresse = document.createElement("span");
+    adresse.className = "link-adresse";
+    adresse.textContent = eintrag.url.length > 70
+      ? eintrag.url.slice(0, 42) + " … " + eintrag.url.slice(-24) : eintrag.url;
+    const wann = document.createElement("span");
+    wann.className = "link-zeit";
+    wann.textContent = linkZeit(Date.parse(eintrag.zeit));
+    if (eintrag.karte) {
+      const karte = document.createElement("span");
+      karte.className = "link-karte";
+      karte.textContent = ` · Karte ${eintrag.karte}`;
+      wann.append(karte);
+    }
+    if (nr === 0 && liste.length > 1) {
+      const neu = document.createElement("span");
+      neu.className = "link-neu";
+      neu.textContent = "neueste";
+      wann.append(" ", neu);
+    }
+    a.append(titel, adresse, wann);
+    zeile.append(a);
+    ziel.append(zeile);
+  });
+}
+
+function linksModusSetzen(modus) {
+  linksModus = modus;
+  $("links-modus-karte").setAttribute("aria-pressed", String(modus === "karte"));
+  $("links-modus-alle").setAttribute("aria-pressed", String(modus === "alle"));
+  if (modus === "alle") linkBlattAlleZeigen(); else linkBlattZeigen();
+}
+
 function linkBlattZeigen() {
   if (!aktuelleSitzung) return;
   const ziel = $("links-liste");
@@ -1682,7 +1755,15 @@ function linkZeit(wann) {
 }
 
 function linkBlattZu() { $("links-blatt").hidden = true; }
-$("knopf-linkliste").addEventListener("click", linkBlattZeigen);
+$("knopf-linkliste").addEventListener("click", () => {
+  // Frisch geöffnet beginnt immer mit dieser Karte.
+  linksModus = "karte";
+  $("links-modus-karte").setAttribute("aria-pressed", "true");
+  $("links-modus-alle").setAttribute("aria-pressed", "false");
+  linkBlattZeigen();
+});
+$("links-modus-karte").addEventListener("click", () => linksModusSetzen("karte"));
+$("links-modus-alle").addEventListener("click", () => linksModusSetzen("alle"));
 $("links-schatten").addEventListener("click", linkBlattZu);
 $("links-schliessen").addEventListener("click", linkBlattZu);
 

@@ -32,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from . import uebersetzung
-from . import aenderungen, befehle, bibliothek, dateibaum, diktat, geraete, hintergrund, korb, melden, mitschrift, routinen, speicher, state, strom, tmux, tts, uebergabe_cache, verbrauch, verlauf, vorschau, zurueckspulen
+from . import aenderungen, befehle, bibliothek, dateibaum, diktat, geraete, hintergrund, korb, linkarchiv, melden, mitschrift, routinen, speicher, state, strom, tmux, tts, uebergabe_cache, verbrauch, verlauf, vorschau, zurueckspulen
 
 WEB_DIR = Path(__file__).parent.parent / "web"
 
@@ -259,7 +259,7 @@ class Unterschrift(BaseModel):
 # Hochzählen, sobald sich an der Oberfläche etwas ändert. Die App prüft das
 # beim Start und lädt sich selbst neu, wenn sie veraltet ist — sonst läuft man
 # stundenlang gegen einen Fehler an, der längst behoben ist.
-VERSION = 267
+VERSION = 268
 
 
 @app.get("/api/version")
@@ -1509,6 +1509,28 @@ def session_verlauf_aelter(name: str, vor: int) -> dict:
     if not datei or vor <= 0:
         return {"bloecke": [], "von": 0, "anfang": True}
     return mitschrift.aelter(treffer[0].cwd, datei, vor, VERLAUF_FENSTER)
+
+
+@app.get("/api/sessions/{name}/links-alle", dependencies=[Depends(require_auth)])
+def session_links_alle(name: str) -> dict:
+    """Alle Links aus Claudes Antworten in ALLEN Gesprächen dieses Ordners.
+
+    Der Link-Knopf der Karte sammelt nur im Browser und nur für diese Karte;
+    nach einem Kartenwechsel war alles weg (Roli 30.11.2026). Die
+    Gesprächsdateien bleiben liegen, also liest der Server dort nach.
+    """
+    treffer = [s for s in tmux.list_sessions() if s.name == name]
+    if not treffer:
+        raise HTTPException(404, "Diese Sitzung gibt es nicht.")
+    cwd = treffer[0].cwd
+    namen = {}
+    for andere in tmux.list_sessions():
+        if andere.cwd != cwd:
+            continue
+        meta = state.get(andere.name)
+        if meta.mitschrift:
+            namen[meta.mitschrift] = meta.anzeige or andere.name
+    return {"links": linkarchiv.alle(cwd, namen)[:500]}
 
 
 # Was wir annehmen. Alles andere fliegt raus — hier landet nichts Ausführbares.

@@ -1432,6 +1432,9 @@ body.schnell-zu .schnellbefehle:not(.auf) { display: none; }
   white-space: nowrap;
 }
 .gruppe .gruppe-zusatz + .anzahl { margin-left: .5rem; }
+.link-umschalter { display: flex; gap: .5rem; flex-wrap: wrap; margin: .4rem 0 .6rem; }
+.link-umschalter .chip[aria-pressed="true"] { border-color: var(--akzent); font-weight: 600; }
+.link-karte { color: var(--schrift-leise); font-size: .75rem; }
 .link-zeile {
   display: flex;
   align-items: center;
