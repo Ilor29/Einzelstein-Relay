@@ -13,12 +13,26 @@ enthalten. So bleibt es auch bei Hunderten Megabyte billig.
 
 from __future__ import annotations
 
+import fcntl
 import json
+import os
 import re
 import threading
 from pathlib import Path
 
 from . import mitschrift
+
+# Dauerhafte Sammlung (V269): Claude Code räumt Gesprächsdateien nach einiger
+# Zeit selbst weg, die Links sollen das überleben.
+ARCHIV = Path.home() / ".hetzner-app" / "links-archiv.json"
+
+# Adressen mit Anmelde-Codes oder Schlüsseln kommen nicht ins Archiv.
+_GEHEIM = re.compile(
+    r"[?&#](code|token|access_token|refresh_token|id_token|key|api_key|apikey|"
+    r"secret|client_secret|password|passwort|sig|signature|x-amz-signature|state)="
+    r"|^https?://[^/?#]*@",
+    re.IGNORECASE,
+)
 
 # Gleiche Erkennung wie linksAusText in web/app.js: Markdown-Links mit
 # Anzeigetext, sonst nackte Adressen.
@@ -89,6 +103,58 @@ def _datei_lesen(pfad: Path) -> list[dict]:
     return stand["links"]
 
 
+def _aus_gespraechen(ordner: Path) -> dict[str, dict]:
+    erste: dict[str, dict] = {}
+    with _sperre:
+        for pfad in ordner.glob("*.jsonl"):
+            for fund in _datei_lesen(pfad):
+                _einordnen(erste, {**fund, "karte": "", "gespraech": pfad.stem})
+    return erste
+
+
+def _einordnen(erste: dict[str, dict], fund: dict) -> None:
+    """Je Adresse ein Eintrag: früheste Zeit, Anzeigetext und Kartenname bleiben."""
+    vorher = erste.get(fund["url"])
+    if vorher is None:
+        erste[fund["url"]] = dict(fund)
+        return
+    alt, neu = (vorher, fund) if vorher["zeit"] <= fund["zeit"] else (fund, vorher)
+    erste[fund["url"]] = {
+        **alt,
+        "wort": alt["wort"] or neu["wort"],
+        "karte": alt["karte"] or neu["karte"],
+    }
+
+
+def _archiv_pflegen(kennung: str, funde: dict[str, dict]) -> dict[str, dict]:
+    """Funde ins Archiv mischen und alles zurückgeben, was es für den Ordner kennt.
+
+    Dateisperre, weil Dienst und nächtlicher Lauf gleichzeitig schreiben können.
+    Ein unlesbares Archiv wird nie überschrieben.
+    """
+    ARCHIV.parent.mkdir(parents=True, exist_ok=True)
+    with open(ARCHIV.with_suffix(".sperre"), "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX)
+        try:
+            archiv = json.loads(ARCHIV.read_text())
+        except FileNotFoundError:
+            archiv = {}
+        except (OSError, json.JSONDecodeError):
+            return funde
+        gemerkt = archiv.get(kennung, {})
+        gesamt = dict(gemerkt)
+        for url, fund in funde.items():
+            if not _GEHEIM.search(url):
+                _einordnen(gesamt, fund)
+        if gesamt != gemerkt:
+            archiv[kennung] = gesamt
+            neu = ARCHIV.with_suffix(".neu")
+            with open(neu, "w", opener=lambda p, f: os.open(p, f, 0o600)) as f:
+                json.dump(archiv, f, ensure_ascii=False)
+            os.replace(neu, ARCHIV)
+    return gesamt
+
+
 def alle(cwd: str, namen: dict[str, str] | None = None) -> list[dict]:
     """Die Links aller Gespräche des Ordners, neueste zuerst, ohne Doppelte.
 
@@ -96,25 +162,29 @@ def alle(cwd: str, namen: dict[str, str] | None = None) -> list[dict]:
     Doppelt vorkommende Adressen (Claude Code kopiert beim Fortsetzen das
     Bisherige in die neue Datei) zählen einmal, mit der frühesten Zeit.
     """
-    ordner = mitschrift.PROJEKTE / mitschrift._ordnername(cwd)
-    if not ordner.is_dir():
-        return []
+    kennung = mitschrift._ordnername(cwd)
+    ordner = mitschrift.PROJEKTE / kennung
+    funde = _aus_gespraechen(ordner) if ordner.is_dir() else {}
     namen = namen or {}
-
-    erste: dict[str, dict] = {}
-    with _sperre:
-        for pfad in ordner.glob("*.jsonl"):
-            for fund in _datei_lesen(pfad):
-                vorher = erste.get(fund["url"])
-                if vorher is None or fund["zeit"] < vorher["zeit"]:
-                    erste[fund["url"]] = {
-                        "url": fund["url"],
-                        "wort": fund["wort"] or (vorher or {}).get("wort", ""),
-                        "zeit": fund["zeit"],
-                        "karte": namen.get(pfad.stem, ""),
-                        "gespraech": pfad.stem,
-                    }
-                elif fund["wort"] and not vorher["wort"]:
-                    vorher["wort"] = fund["wort"]
-
+    for fund in funde.values():
+        fund["karte"] = namen.get(fund["gespraech"], "")
+    # Angezeigt wird auch, was nicht ins Archiv darf, solange der Verlauf lebt.
+    erste = _archiv_pflegen(kennung, funde)
+    for fund in funde.values():
+        if _GEHEIM.search(fund["url"]):
+            _einordnen(erste, fund)
     return sorted(erste.values(), key=lambda l: l["zeit"], reverse=True)
+
+
+def alles_sichern() -> int:
+    """Alle Projektordner ins Archiv übernehmen (nächtlicher Lauf)."""
+    anzahl = 0
+    for ordner in mitschrift.PROJEKTE.iterdir():
+        if ordner.is_dir():
+            anzahl += len(_archiv_pflegen(ordner.name, _aus_gespraechen(ordner)))
+            _gemerkt.clear()
+    return anzahl
+
+
+if __name__ == "__main__":
+    print(f"{alles_sichern()} Links im Archiv")
