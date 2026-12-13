@@ -1422,3 +1422,10 @@ Gerätenamen: `geraete.entfernen` löscht nach Namen, `erlauben` ließ gleiche N
 **Lösung:** `linkarchiv.py` mischt jeden Fund in `~/.hetzner-app/links-archiv.json` (Rechte 600, Dateisperre, ein unlesbares Archiv wird nie überschrieben). Adressen mit Anmelde-Codes, Schlüsseln oder Benutzer im Adressteil kommen nicht hinein. Das Blatt „Alle Karten dieses Ordners“ zeigt Archiv plus lebende Verläufe. Cron 04:30 sichert alle Ordner (`python -m hetzner_app.linkarchiv`, Protokoll `~/logs/links-archiv.log`).
 **Geprüft:** Erstlauf 489 Links aus 23 Ordnern in 6 s, keine verdächtigen Adressen im Archiv. Probe mit eigenem Ordner: Code-Link nicht im Archiv, nach Löschen des Gesprächs bleibt der Film-Link mit Text und Kartenname. Dienst neu gestartet, Version 269.
 **Nicht geprüft:** Handy; erster nächtlicher Cron-Lauf; bei Lorenz und Lea ist kein Cron eingerichtet (dort sichert nur das Öffnen des Blatts).
+
+## 13.12.2026: V270, Videos aus der Galerie anhängen
+**Auslöser:** Roli 13.12. 14:19 (Diktat): „ich habe festgestellt, dass ich keine Videos hochladen kann, die auch bei mir in der Bibliothek liegen“, Fotos gehen.
+**Befund:** Das Feld hinter der Kachel „Fotos“ hatte `accept="image/*"`, Android zeigte deshalb in der Galerie keine Videos. Der Server nimmt sie über den Datei-Weg seit 01.11. längst an.
+**Lösung:** Galerie-Feld nimmt `image/*,video/*`, Kachel heißt „Fotos, Videos“. `galerieHochladen` schickt Fotos an `/bild` und Videos an `/datei` (bis 200 MB, größere werden vor dem Hochladen abgewiesen). Teilen-Menü (Manifest) nimmt auch `video/*`.
+**Geprüft:** Playwright 412x800 gegen Testserver 8799 mit nachgestellten Upload-Antworten: Foto geht an `bild`, Video an `datei`, keine Seitenfehler. Dienst neu gestartet, Version 270.
+**Nicht geprüft:** echtes Handy (Galerie-Auswahl von Android), Teilen-Menü (Android übernimmt das neue Manifest erst nach einiger Zeit), Video über die echte Leitung.
