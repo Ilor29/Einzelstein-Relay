@@ -3353,8 +3353,21 @@ $("bild-waehler").addEventListener("change", (e) => {
   // Foto-Senden: auswählen ging, absenden nicht.
   const dateien = [...e.target.files];
   e.target.value = "";                 // damit dieselbe Auswahl nochmal ginge
-  anhaengeHochladen(dateien, "bild", "bild", $("knopf-anhang"));
+  galerieHochladen(dateien);
 });
+
+// Aus der Galerie kommen auch Videos (Roli 13.12.2026). Der Bild-Weg nimmt nur
+// Fotos bis 20 MB, alles andere geht über den Datei-Weg (bis 200 MB).
+async function galerieHochladen(dateien) {
+  const bilder = dateien.filter((d) => !(d.type || "").startsWith("video/"));
+  const videos = dateien.filter((d) => (d.type || "").startsWith("video/"));
+  if (videos.some((d) => d.size > 200 * 1024 * 1024)) {
+    alert("Ein Video ist größer als 200 MB. Kürze es oder nimm es kleiner auf.");
+    return;
+  }
+  if (bilder.length) await anhaengeHochladen(bilder, "bild", "bild", $("knopf-anhang"));
+  if (videos.length) await anhaengeHochladen(videos, "datei", "datei", $("knopf-anhang"));
+}
 
 $("kachel-datei").addEventListener("click", ausBlatt("datei-waehler"));
 $("datei-waehler").addEventListener("change", (e) => {

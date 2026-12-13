@@ -646,7 +646,7 @@
       <!-- capture öffnet direkt die Kamera, statt erst die Galerie zu zeigen —
            für den schnellen Schnappschuss vom Bildschirm nebenan. -->
       <input type="file" id="kamera-waehler" accept="image/*" capture="environment" hidden>
-      <input type="file" id="bild-waehler" accept="image/*" multiple hidden>
+      <input type="file" id="bild-waehler" accept="image/*,video/*" multiple hidden>
       <input type="file" id="datei-waehler"
             
              multiple hidden>
@@ -787,7 +787,7 @@
         </button>
         <button type="button" id="kachel-bild" class="kachel">
           <span class="kachel-kreis"><svg viewBox="0 0 24 24"><use href="#i-bild"/></svg></span>
-          <span class="kachel-name">Fotos</span>
+          <span class="kachel-name">Fotos, Videos</span>
         </button>
         <button type="button" id="kachel-datei" class="kachel">
           <span class="kachel-kreis"><svg viewBox="0 0 24 24"><use href="#i-datei"/></svg></span>

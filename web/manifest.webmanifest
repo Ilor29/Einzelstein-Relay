@@ -37,6 +37,7 @@
           "name": "dateien",
           "accept": [
             "image/*",
+            "video/*",
             "text/*",
             "application/pdf",
             "application/json",
