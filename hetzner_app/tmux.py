@@ -287,6 +287,22 @@ def kill(name: str) -> None:
     _run("kill-session", "-t", sitzung, socket=socket)
 
 
+def eingabezeile_sichtbar(schirm: str) -> bool:
+    """Zeigt der Bildschirm Claude Codes Eingabefeld?
+
+    Normalerweise verrät es das Zeichen ❯. Steht aber eine lange Nachricht
+    im Eingabefeld (17.12.2026: 143 Zeilen Text, nie abgeschickt), ist das
+    Feld höher als das Fenster und die erste Zeile mit dem ❯ ist nach oben
+    herausgerollt. Dann hielt die App die Karte für „startet noch“ und
+    wies jede neue Nachricht ab. Die Statuszeile am unteren Rand mit
+    „shift+tab to cycle“ steht nur, solange das Eingabefeld da ist.
+    """
+    if "❯" in schirm:
+        return True
+    fuss = "\n".join(schirm.rstrip().splitlines()[-4:]).lower()
+    return "shift+tab to cycle" in fuss
+
+
 def warte_bis_bereit(name: str, sekunden: float = 30) -> bool:
     """Wartet, bis Claude Code seine Eingabezeile zeigt.
 
@@ -297,7 +313,7 @@ def warte_bis_bereit(name: str, sekunden: float = 30) -> bool:
     frist = time.monotonic() + sekunden
     while time.monotonic() < frist:
         try:
-            if "❯" in capture(name, lines=None):
+            if eingabezeile_sichtbar(capture(name, lines=None)):
                 return True
         except TmuxError:
             pass
